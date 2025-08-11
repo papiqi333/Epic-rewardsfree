@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EpicRewards — 100% Functional</title>
+<style>
+  body {
+    margin: 0; padding: 0; font-family: Arial, sans-serif;
+    background: #121212; color: #eee;
+  }
+  h1 { text-align: center; margin-top: 1rem; }
+  .games-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 10px; max-width: 900px; margin: 20px auto;
+  }
+  .game-card {
+    background: #1e1e1e; border-radius: 8px;
+    padding: 10px; text-align: center;
+    cursor: pointer; position: relative;
+    user-select: none;
+  }
+  .game-card:hover {
+    background: #2a2a2a;
+  }
+  .game-logo {
+    width: 80px; height: 80px; object-fit: contain;
+    margin-bottom: 8px;
+  }
+  .reward-tag {
+    position: absolute; top: 5px; right: 5px;
+    background: #4caf50; color: white;
+    font-weight: bold; font-size: 0.75rem;
+    padding: 2px 6px; border-radius: 3px;
+  }
+  .popup-msg {
+    position: fixed; bottom: 20px; left: 20px;
+    background: #4caf50; color: black; padding: 8px 12px;
+    border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    opacity: 0.9; font-weight: bold;
+    pointer-events: none;
+    user-select: none;
+  }
+  .hidden { display: none; }
+  .centered-container {
+    max-width: 500px; margin: 2rem auto; background: #222;
+    padding: 15px; border-radius: 10px;
+  }
+  label, select, input, button {
+    display: block; width: 100%; margin: 10px 0;
+    font-size: 1rem; border-radius: 5px; border: none;
+    padding: 8px;
+  }
+  button {
+    background: #4caf50; color: #000; font-weight: bold;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #45a049;
+  }
+  #loadingBar {
+    width: 100%; background: #555; border-radius: 8px;
+    overflow: hidden; margin-top: 15px;
+  }
+  #loadingProgress {
+    height: 20px; width: 0%; background: #4caf50;
+    transition: width 1s ease;
+  }
+  #messages {
+    font-size: 0.9rem; color: #ccc; margin-top: 10px;
+    min-height: 24px;
+  }
+</style>
+</head>
+<body>
+
+<h1>EpicRewards — Choose Your Game</h1>
+<div class="games-grid" id="gamesGrid">
+  <!-- Games will be inserted here -->
+</div>
+
+<div class="centered-container hidden" id="selectionForm">
+  <h2>Enter Your Details</h2>
+  <label for="usernameInput">Username / ID:</label>
+  <input type="text" id="usernameInput" placeholder="Enter your game username" />
+
+  <label for="deviceSelect">Select Device:</label>
+  <select id="deviceSelect">
+    <option value="PC">PC</option>
+    <option value="iOS">iOS</option>
+    <option value="Android">Android</option>
+  </select>
+
+  <button id="nextStepBtn">Next Step</button>
+</div>
+
+<div class="centered-container hidden" id="rewardSelection">
+  <h2>How much reward do you want?</h2>
+  <select id="rewardAmount">
+  </select>
+  <button id="startLoadingBtn">Start</button>
+</div>
+
+<div class="centered-container hidden" id="loadingContainer">
+  <h2>Processing your reward...</h2>
+  <div id="loadingBar"><div id="loadingProgress"></div></div>
+  <div id="messages"></div>
+</div>
+
+<div class="centered-container hidden" id="verificationContainer">
+  <h2>Verification Required</h2>
+  <p>Please complete a quick verification task to receive your reward.</p>
+  <button id="openOffersBtn">Show Offers</button>
+</div>
+
+<script>
+  const games = [
+    {name: "DLS", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/1/1f/Dream_League_Soccer_logo.png/120px-Dream_League_Soccer_logo.png", rewards: [100, 500, 1000, 2000]},
+    {name: "Fortnite", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/0/09/Fortnite_logo.svg/120px-Fortnite_logo.svg.png", rewards: [500, 1500, 3000, 5000]},
+    {name: "PUBG", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/7/7b/PUBG_logo.svg/120px-PUBG_logo.svg.png", rewards: [200, 1000, 2000, 4000]},
+    {name: "Call of Duty", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/e/e3/Call_of_Duty_Warzone_logo.svg/120px-Call_of_Duty_Warzone_logo.svg.png", rewards: [300, 1000, 2500, 5000]},
+    {name: "Minecraft", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/5/51/Minecraft_cover.png/120px-Minecraft_cover.png", rewards: [50, 200, 500, 1000]},
+    {name: "Among Us", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/9/9a/Among_Us_Logo.svg/120px-Among_Us_Logo.svg.png", rewards: [100, 400, 800, 1600]},
+    {name: "Roblox", logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Roblox_Logo_2022.svg/120px-Roblox_Logo_2022.svg.png", rewards: [300, 700, 1200, 2500]},
+    {name: "Apex Legends", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/5/5e/Apex_Legends_Logo.svg/120px-Apex_Legends_Logo.svg.png", rewards: [200, 900, 1800, 3500]},
+    {name: "GTA V", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/a/a5/Grand_Theft_Auto_V.png/120px-Grand_Theft_Auto_V.png", rewards: [400, 1500, 3000, 6000]},
+    {name: "League of Legends", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/7/7c/League_of_Legends_logo.png/120px-League_of_Legends_logo.png", rewards: [250, 1000, 2200, 4500]},
+    {name: "CS:GO", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/4/41/Counter-Strike_Global_Offensive_logo.svg/120px-Counter-Strike_Global_Offensive_logo.svg.png", rewards: [300, 1000, 2500, 5000]},
+    {name: "Valorant", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/9/99/Valorant_logo.svg/120px-Valorant_logo.svg.png", rewards: [300, 1100, 2400, 4800]},
+    {name: "Rocket League", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/f/fc/Rocket_League_Logo.png/120px-Rocket_League_Logo.png", rewards: [150, 600, 1200, 2500]},
+    {name: "The Sims 4", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/0/02/The_Sims_4_logo.png/120px-The_Sims_4_logo.png", rewards: [100, 400, 900, 2000]},
+    {name: "Fall Guys", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/7/7e/Fall_Guys_Logo.png/120px-Fall_Guys_Logo.png", rewards: [100, 300, 700, 1500]},
+    {name: "Animal Crossing", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/7/7a/Animal_Crossing_Logo.png/120px-Animal_Crossing_Logo.png", rewards: [50, 200, 450, 1000]},
+    {name: "Overwatch", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/5/51/Overwatch_Logo.png/120px-Overwatch_Logo.png", rewards: [200, 800, 1700, 3400]},
+    {name: "Valor", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/1/1a/Valor_logo.png/120px-Valor_logo.png", rewards: [150, 700, 1400, 2800]},
+    {name: "Cyberpunk 2077", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/9/9f/Cyberpunk_2077_logo.svg/120px-Cyberpunk_2077_logo.svg.png", rewards: [400, 1400, 3000, 6000]},
+    {name: "Among Trees", logo: "https://upload.wikimedia.org/wikipedia/en/thumb/8/8a/Among_Trees_Logo.png/120px-Among_Trees_Logo.png", rewards: [50, 180, 400, 800]}
+  ];
+
+  const gamesGrid = document.getElementById('gamesGrid');
+  const selectionForm = document.getElementById('selectionForm');
+  const rewardSelection = document.getElementById('rewardSelection');
+  const loadingContainer = document.getElementById('loadingContainer');
+  const verificationContainer = document.getElementById('verificationContainer');
+  const usernameInput = document.getElementById('usernameInput');
+  const deviceSelect = document.getElementById('deviceSelect');
+  const nextStepBtn = document.getElementById('nextStepBtn');
+  const rewardAmount = document.getElementById('rewardAmount');
+  const startLoadingBtn = document.getElementById('startLoadingBtn');
+  const loadingProgress = document.getElementById('loadingProgress');
+  const messages = document.getElementById('messages');
+  const openOffersBtn = document.getElementById('openOffersBtn');
+
+  let selectedGame = null;
+
+  // Fake popup messages data
+  const popupMessages = [
+    "Ben fitoi 2000 V-Bucks!",
+    "Anna mori 1500 Coins!",
+    "John fitoi 5000 Points!",
+    "Sara fitoi 1000 Gems!",
+    "Mike fitoi 3000 Credits!",
+    "Lily mori 750 Coins!",
+    "Tom fitoi 1200 V-Bucks!",
+    "Emma fitoi 2000 Coins!",
+    "Noah fitoi 4500 Points!",
+    "Olivia fitoi 3000 Gems!"
+  ];
+
+  // Show popup message every 5 seconds
+  function showPopup() {
+    const msg = popupMessages[Math.floor(Math.random() * popupMessages.length)];
+    const popup = document.createElement('div');
+    popup.className = 'popup-msg';
+    popup.textContent = msg;
+    document.body.appendChild(popup);
+    setTimeout(() => {
+      popup.remove();
+    }, 3500);
+  }
+  setInterval(showPopup, 5000);
+
+  // Populate games grid
+  function populateGames() {
+    games.forEach(game => {
+      const card = document.createElement('div');
+      card.className = 'game-card';
+      card.innerHTML = `
+        <img src="${game.logo}" alt="${game.name} Logo" class="game-logo" />
+        <div>${game.name}</div>
+        <div class="reward-tag">REWARD</div>
+      `;
+      card.addEventListener('click', () => {
+        selectedGame = game;
+        gamesGrid.classList.add('hidden');
+        selectionForm.classList.remove('hidden');
+        populateRewards(game.rewards);
+      });
+      gamesGrid.appendChild(card);
+    });
+  }
+
+  function populateRewards(rewards) {
+    rewardAmount.innerHTML = '';
+    rewards.forEach(amount => {
+      const option = document.createElement('option');
+      option.value = amount;
+      option.textContent = amount.toLocaleString();
+      rewardAmount.appendChild(option);
+    });
+  }
+
+  nextStepBtn.addEventListener('click', () => {
+    const username = usernameInput.value.trim();
+    if (!username) {
+      alert('Please enter your username.');
+      return;
+    }
+    selectionForm.classList.add('hidden');
+    rewardSelection.classList.remove('hidden');
+  });
+
+  startLoadingBtn.addEventListener('click', () => {
+    rewardSelection.classList.add('hidden');
+    loadingContainer.classList.remove('hidden');
+    startLoadingAnimation();
+  });
+
+  function startLoadingAnimation() {
+    let progress = 0;
+    const steps = [
+      'Your account is okay',
+      'Your device is selected',
+      'Your reward is sent'
+    ];
+    let stepIndex = 0;
+    messages.textContent = steps[stepIndex];
+
+    const interval = setInterval(() => {
+      progress += 33;
+      loadingProgress.style.width = progress + '%';
+
+      if (progress >= 100) {
+        clearInterval(interval);
+        messages.textContent = 'Complete the verification to receive your reward';
+        loadingContainer.classList.add('hidden');
+        verificationContainer.classList.remove('hidden');
+      } else if (progress % 33 === 0) {
+        stepIndex = Math.min(stepIndex + 1, steps.length - 1);
+        messages.textContent = steps[stepIndex];
+      }
+    }, 1500);
+  }
+
+  openOffersBtn.addEventListener('click', () => {
+    window.open('https://www.adcombo.com/', '_blank');
+  });
+
+  // Init
+  populateGames();
+</script>
+
+</body>
+</html>
